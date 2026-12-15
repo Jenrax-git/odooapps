@@ -4,7 +4,7 @@
     "author": "Odoo Mates",
     "website": "https://www.odoomates.tech",
     "category": "Project",
-    "version": "19.0.1.0.2",
+    "version": "19.0.1.0.3",
     "license": "LGPL-3",
     "depends": ["project"],
     "data": [

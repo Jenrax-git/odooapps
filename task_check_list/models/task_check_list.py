@@ -8,13 +8,28 @@ class TaskChecklist(models.Model):
 
     name = fields.Char(required=True)
     description = fields.Char()
-    project_id = fields.Many2one(
+    project_ids = fields.Many2many(
         "project.project",
-        string="Project",
-        ondelete="cascade",
+        relation="task_checklist_project_rel",
+        column1="checklist_id",
+        column2="project_id",
+        string="Projects",
         help="Leave empty for a global checklist (fallback for projects with no own checklists).",
     )
     sequence = fields.Integer(default=10)
+
+    @staticmethod
+    def _ids_from_m2m_commands(commands):
+        ids = set()
+        for cmd in (commands or []):
+            if isinstance(cmd, (list, tuple)):
+                if cmd[0] == 4:
+                    ids.add(cmd[1])
+                elif cmd[0] == 6:
+                    ids.update(cmd[2] or [])
+            elif isinstance(cmd, int):
+                ids.add(cmd)
+        return ids
 
     def _recompute_project_tasks_progress(self, project_ids):
         tasks = self.env["project.task"].search(
@@ -24,7 +39,7 @@ class TaskChecklist(models.Model):
             tasks._compute_checklist_progress()
 
     def unlink(self):
-        project_ids = set(self.mapped("project_id.id"))
+        project_ids = set(self.mapped("project_ids").ids)
         res = super().unlink()
         self._recompute_project_tasks_progress(project_ids)
         return res
@@ -32,14 +47,14 @@ class TaskChecklist(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         gaining_first = {
-            v["project_id"]
+            pid
             for v in vals_list
-            if v.get("project_id")
-            and not self.search_count([("project_id", "=", v["project_id"])])
+            for pid in self._ids_from_m2m_commands(v.get("project_ids"))
+            if not self.search_count([("project_ids", "in", [pid])])
         }
         records = super().create(vals_list)
         if gaining_first:
-            global_items = self.search([("project_id", "=", False)])
+            global_items = self.search([("project_ids", "=", False)])
             if global_items:
                 tasks = self.env["project.task"].search(
                     [
@@ -49,7 +64,11 @@ class TaskChecklist(models.Model):
                 )
                 for task in tasks:
                     task.task_checklist -= global_items
-        project_ids = {v["project_id"] for v in vals_list if v.get("project_id")}
+        project_ids = {
+            pid
+            for v in vals_list
+            for pid in self._ids_from_m2m_commands(v.get("project_ids"))
+        }
         self._recompute_project_tasks_progress(project_ids)
         return records
 
@@ -78,9 +97,10 @@ class ProjectTask(models.Model):
         by_project = {}
         global_cl = self.env["task.checklist"]
         for cl in all_cl:
-            if cl.project_id:
-                by_project.setdefault(cl.project_id.id, self.env["task.checklist"])
-                by_project[cl.project_id.id] |= cl
+            if cl.project_ids:
+                for proj in cl.project_ids:
+                    by_project.setdefault(proj.id, self.env["task.checklist"])
+                    by_project[proj.id] |= cl
             else:
                 global_cl |= cl
         for task in self:

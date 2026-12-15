@@ -9,10 +9,10 @@ class TestTaskCheckList(TransactionCase):
         cls.project_b = cls.env["project.project"].create({"name": "Project B"})
         cls.checklist_global = cls.env["task.checklist"].create({"name": "Global Step"})
         cls.checklist_a = cls.env["task.checklist"].create(
-            {"name": "Step A", "project_id": cls.project_a.id}
+            {"name": "Step A", "project_ids": [(4, cls.project_a.id)]}
         )
         cls.checklist_b = cls.env["task.checklist"].create(
-            {"name": "Step B", "project_id": cls.project_b.id}
+            {"name": "Step B", "project_ids": [(4, cls.project_b.id)]}
         )
         cls.task_a = cls.env["project.task"].create(
             {"name": "Task A", "project_id": cls.project_a.id}
@@ -24,7 +24,7 @@ class TestTaskCheckList(TransactionCase):
         self.assertEqual(self.task_a.checklist_progress, 0.0)
 
     def test_progress_partial(self):
-        # Project A has 1 checklist (checklist_a) → denominator is 1 → 1/1 = 100%
+        # Project A has 1 checklist (checklist_a) → 1/1 = 100%
         self.task_a.task_checklist = [(6, 0, [self.checklist_a.id])]
         self.task_a._compute_checklist_progress()
         self.assertAlmostEqual(self.task_a.checklist_progress, 100.0)
@@ -32,7 +32,7 @@ class TestTaskCheckList(TransactionCase):
     def test_progress_full(self):
         # Two project-specific checklists, both checked → 2/2 = 100%
         checklist_a2 = self.env["task.checklist"].create(
-            {"name": "Step A2", "project_id": self.project_a.id}
+            {"name": "Step A2", "project_ids": [(4, self.project_a.id)]}
         )
         self.task_a.task_checklist = [(6, 0, [self.checklist_a.id, checklist_a2.id])]
         self.task_a._compute_checklist_progress()
@@ -50,7 +50,7 @@ class TestTaskCheckList(TransactionCase):
         self.assertAlmostEqual(task_b.checklist_progress, 100.0)
 
     def test_global_fallback_when_project_has_no_checklists(self):
-        """A project with no own checklists falls back to global (no project_id) checklists."""
+        """A project with no own checklists falls back to global (no project_ids) checklists."""
         project_c = self.env["project.project"].create({"name": "Project C"})
         task_c = self.env["project.task"].create(
             {"name": "Task C", "project_id": project_c.id}
@@ -71,7 +71,7 @@ class TestTaskCheckList(TransactionCase):
     def test_sequence_ordering(self):
         """Items are returned in sequence order."""
         items = self.env["task.checklist"].search(
-            [("project_id", "=", self.project_a.id)]
+            [("project_ids", "in", [self.project_a.id])]
         )
         sequences = items.mapped("sequence")
         self.assertEqual(sequences, sorted(sequences))
@@ -97,7 +97,7 @@ class TestTaskCheckList(TransactionCase):
         self.assertAlmostEqual(task_c.checklist_progress, 100.0)
 
         self.env["task.checklist"].create(
-            {"name": "Step C1", "project_id": project_c.id}
+            {"name": "Step C1", "project_ids": [(4, project_c.id)]}
         )
         task_c._compute_checklist_progress()
         self.assertAlmostEqual(task_c.checklist_progress, 0.0)
@@ -112,10 +112,10 @@ class TestTaskCheckList(TransactionCase):
             {"name": "Task C3", "project_id": project_c.id}
         )
         c1 = self.env["task.checklist"].create(
-            {"name": "Step C1", "project_id": project_c.id}
+            {"name": "Step C1", "project_ids": [(4, project_c.id)]}
         )
         c2 = self.env["task.checklist"].create(
-            {"name": "Step C2", "project_id": project_c.id}
+            {"name": "Step C2", "project_ids": [(4, project_c.id)]}
         )
         task_c.task_checklist = [(6, 0, [c1.id, c2.id])]
         task_c._compute_checklist_progress()
@@ -129,7 +129,7 @@ class TestTaskCheckList(TransactionCase):
     def test_progress_truly_partial(self):
         """1 of 2 project checklists checked → 50%."""
         checklist_a2 = self.env["task.checklist"].create(
-            {"name": "Step A2", "project_id": self.project_a.id}
+            {"name": "Step A2", "project_ids": [(4, self.project_a.id)]}
         )
         self.task_a.task_checklist = [(6, 0, [self.checklist_a.id])]
         self.task_a._compute_checklist_progress()
@@ -142,22 +142,20 @@ class TestTaskCheckList(TransactionCase):
         self.assertAlmostEqual(self.task_a.checklist_progress, 100.0)
 
         self.env["task.checklist"].create(
-            {"name": "Step A2", "project_id": self.project_a.id}
+            {"name": "Step A2", "project_ids": [(4, self.project_a.id)]}
         )
-        # Denominator is now 2, only 1 checked → 50%
         self.assertAlmostEqual(self.task_a.checklist_progress, 50.0)
 
     def test_progress_updates_when_one_checklist_deleted(self):
         """Deleting one of two checklists raises progress for tasks that had it checked."""
         checklist_a2 = self.env["task.checklist"].create(
-            {"name": "Step A2", "project_id": self.project_a.id}
+            {"name": "Step A2", "project_ids": [(4, self.project_a.id)]}
         )
         self.task_a.task_checklist = [(6, 0, [self.checklist_a.id])]
         self.task_a._compute_checklist_progress()
         self.assertAlmostEqual(self.task_a.checklist_progress, 50.0)
 
         checklist_a2.unlink()
-        # Denominator back to 1, still 1 checked → 100%
         self.assertAlmostEqual(self.task_a.checklist_progress, 100.0)
 
     def test_all_project_tasks_recomputed_on_checklist_create(self):
@@ -171,7 +169,7 @@ class TestTaskCheckList(TransactionCase):
         task_a2._compute_checklist_progress()
 
         self.env["task.checklist"].create(
-            {"name": "Step A2", "project_id": self.project_a.id}
+            {"name": "Step A2", "project_ids": [(4, self.project_a.id)]}
         )
         self.assertAlmostEqual(self.task_a.checklist_progress, 50.0)
         self.assertAlmostEqual(task_a2.checklist_progress, 50.0)
@@ -189,6 +187,22 @@ class TestTaskCheckList(TransactionCase):
         self.assertIn(self.checklist_global, task_c.task_checklist)
 
         self.env["task.checklist"].create(
-            {"name": "Step C1", "project_id": project_c.id}
+            {"name": "Step C1", "project_ids": [(4, project_c.id)]}
         )
         self.assertNotIn(self.checklist_global, task_c.task_checklist)
+
+    def test_checklist_available_in_multiple_projects(self):
+        """A checklist assigned to two projects is available in tasks of both."""
+        checklist_ab = self.env["task.checklist"].create(
+            {
+                "name": "Shared Step",
+                "project_ids": [(4, self.project_a.id), (4, self.project_b.id)],
+            }
+        )
+        self.task_a._compute_available_checklist_ids()
+        task_b = self.env["project.task"].create(
+            {"name": "Task B2", "project_id": self.project_b.id}
+        )
+        task_b._compute_available_checklist_ids()
+        self.assertIn(checklist_ab, self.task_a.available_checklist_ids)
+        self.assertIn(checklist_ab, task_b.available_checklist_ids)

@@ -121,6 +121,16 @@ msgid "Task Checklist"
 msgstr "Lista de verificación de tareas"
 
 #. module: task_check_list
+#: model:ir.model.fields,field_description:task_check_list.field_task_checklist__project_ids
+msgid "Projects"
+msgstr "Proyectos"
+
+#. module: task_check_list
+#: model:ir.model.fields,help:task_check_list.field_task_checklist__project_ids
+msgid "Leave empty for a global checklist (fallback for projects with no own checklists)."
+msgstr "Deje vacío para una lista global (alternativa para proyectos sin lista propia)."
+
+#. module: task_check_list
 #: model:ir.model.fields,help:task_check_list.field_project_task__display_name
 msgid ""
 "Use these keywords in the title to set new tasks:\n"
