@@ -13,4 +13,5 @@
         "views/project_task_view.xml",
     ],
     "demo": ["demo/checklist_demo.xml"],
+    "images": ["static/description/banner.jpg"],
 }
