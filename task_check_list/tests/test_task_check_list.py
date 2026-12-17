@@ -92,7 +92,9 @@ class TestTaskCheckList(TransactionCase):
         task_c = self.env["project.task"].create(
             {"name": "Task C", "project_id": project_c.id}
         )
-        task_c.task_checklist = [(6, 0, [self.checklist_global.id])]
+        # every global checklist, the ones of the demo data included
+        task_c.task_checklist = [(6, 0, task_c.available_checklist_ids.ids)]
+        self.assertIn(self.checklist_global, task_c.task_checklist)
         task_c._compute_checklist_progress()
         self.assertAlmostEqual(task_c.checklist_progress, 100.0)
 

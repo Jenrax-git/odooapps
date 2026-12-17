@@ -32,9 +32,11 @@ class TaskChecklist(models.Model):
         return ids
 
     def _recompute_project_tasks_progress(self, project_ids):
-        tasks = self.env["project.task"].search(
-            [("project_id", "in", list(project_ids))]
-        )
+        Task = self.env["project.task"]
+        # available_checklist_ids only depends on the project of the task: its
+        # cache does not notice a checklist added to or removed from a project
+        Task.invalidate_model(["available_checklist_ids"])
+        tasks = Task.search([("project_id", "in", list(project_ids))])
         if tasks:
             tasks._compute_checklist_progress()
 
